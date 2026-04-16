@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Workout Tracker</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f0f0f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Workout" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f0f;
+      --surface: #1a1a1a;
+      --surface2: #242424;
+      --border: rgba(255,255,255,0.08);
+      --border-strong: rgba(255,255,255,0.18);
+      --text: #f0f0f0;
+      --text-muted: #888;
+      --text-faint: #555;
+      --accent: #f0f0f0;
+      --accent-inv: #0f0f0f;
+      --radius: 10px;
+      --radius-lg: 14px;
+      --radius-pill: 100px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      padding: 20px 20px 0;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-icon {
+      width: 32px; height: 32px;
+      background: var(--text);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .logo-icon svg { width: 18px; height: 18px; }
+
+    .logo-text { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+
+    .header-date { font-size: 12px; color: var(--text-muted); text-align: right; line-height: 1.6; }
+
+    /* ── Day picker ── */
+    .day-strip {
+      display: flex;
+      gap: 6px;
+      padding: 18px 20px 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .day-strip::-webkit-scrollbar { display: none; }
+
+    .day-btn {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 12px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all .15s;
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    .day-btn .day-num { font-size: 15px; font-weight: 600; color: var(--text-faint); }
+    .day-btn .day-dot { width: 4px; height: 4px; border-radius: 50%; background: transparent; }
+
+    .day-btn:hover { border-color: var(--border-strong); color: var(--text); }
+    .day-btn:hover .day-num { color: var(--text); }
+
+    .day-btn.active {
+      background: var(--text);
+      border-color: var(--text);
+      color: var(--accent-inv);
+    }
+    .day-btn.active .day-num { color: var(--accent-inv); }
+    .day-btn.active .day-dot { background: var(--accent-inv); }
+
+    .day-btn.has-workout .day-dot { background: var(--text-muted); }
+    .day-btn.active.has-workout .day-dot { background: var(--accent-inv); }
+
+    /* ── Stats row ── */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 16px 20px 0;
+    }
+
+    .stat {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 14px 12px;
+      text-align: center;
+      border: 1px solid var(--border);
+    }
+
+    .stat-val { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+    .stat-lbl { font-size: 10px; color: var(--text-muted); margin-top: 3px; text-transform: uppercase; letter-spacing: .05em; }
+
+    /* ── Progress bar ── */
+    .progress-wrap {
+      padding: 14px 20px 0;
+    }
+
+    .progress-track {
+      height: 3px;
+      background: var(--surface2);
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--text);
+      border-radius: var(--radius-pill);
+      transition: width .4s cubic-bezier(.4,0,.2,1);
+    }
+
+    /* ── Add form ── */
+    .add-section {
+      padding: 20px 20px 0;
+    }
+
+    .section-label {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-faint);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      margin-bottom: 10px;
+    }
+
+    .add-form {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .add-form input[type="text"] {
+      flex: 1;
+      min-width: 140px;
+      height: 40px;
+      padding: 0 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      transition: border-color .15s;
+    }
+
+    .add-form input[type="text"]:focus { border-color: var(--border-strong); }
+    .add-form input[type="text"]::placeholder { color: var(--text-faint); }
+
+    .num-field {
+      display: flex;
+      align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      height: 40px;
+    }
+
+    .num-field button {
+      width: 32px;
+      height: 40px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 16px;
+      cursor: pointer;
+      transition: color .15s, background .15s;
+    }
+
+    .num-field button:hover { color: var(--text); background: var(--surface2); }
+
+    .num-field input {
+      width: 36px;
+      height: 40px;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+      outline: none;
+    }
+
+    .num-label {
+      font-size: 9px;
+      color: var(--text-faint);
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      padding-right: 8px;
+    }
+
+    .btn-add {
+      height: 40px;
+      padding: 0 18px;
+      background: var(--text);
+      color: var(--accent-inv);
+      border: none;
+      border-radius: var(--radius);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity .15s, transform .1s;
+      white-space: nowrap;
+    }
+    .btn-add:hover { opacity: .88; }
+    .btn-add:active { transform: scale(.97); }
+
+    /* ── Exercise list ── */
+    .list-section {
+      padding: 20px 20px;
+      flex: 1;
+    }
+
+    .ex-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text-faint);
+      font-size: 13px;
+      line-height: 1.8;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-lg);
+    }
+
+    .empty-icon { font-size: 28px; margin-bottom: 8px; opacity: .5; }
+
+    .ex-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      transition: border-color .15s;
+    }
+
+    .ex-card.complete { border-color: var(--border-strong); }
+
+    .ex-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .ex-name { font-size: 14px; font-weight: 600; }
+    .ex-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+    .btn-del {
+      width: 26px; height: 26px;
+      border-radius: 50%;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-faint);
+      cursor: pointer;
+      font-size: 14px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      transition: all .15s;
+    }
+    .btn-del:hover { border-color: var(--border-strong); color: var(--text); }
+
+    .set-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .set-pill {
+      height: 26px;
+      padding: 0 10px;
+      border-radius: var(--radius-pill);
+      font-size: 11px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-faint);
+      cursor: pointer;
+      transition: all .15s;
+    }
+
+    .set-pill.done {
+      background: var(--text);
+      color: var(--accent-inv);
+      border-color: var(--text);
+    }
+
+    .set-pill:hover:not(.done) { border-color: var(--border-strong); color: var(--text-muted); }
+
+    .done-badge {
+      height: 26px;
+      padding: 0 10px;
+      border-radius: var(--radius-pill);
+      font-size: 11px;
+      font-weight: 500;
+      border: 1px dashed var(--border);
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+    }
+
+    /* ── Bottom safe area ── */
+    .bottom-spacer { height: env(safe-area-inset-bottom, 16px); }
+
+    /* ── Scrollable content area ── */
+    .scroll-area {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--text);
+      color: var(--accent-inv);
+      padding: 10px 18px;
+      border-radius: var(--radius-pill);
+      font-size: 13px;
+      font-weight: 500;
+      transition: transform .3s cubic-bezier(.4,0,.2,1), opacity .3s;
+      opacity: 0;
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 100;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+    @media (min-width: 600px) {
+      body { max-width: 480px; margin: 0 auto; border-left: 1px solid var(--border); border-right: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="1" y="7" width="3" height="4" rx="1" fill="#0f0f0f"/>
+        <rect x="14" y="7" width="3" height="4" rx="1" fill="#0f0f0f"/>
+        <rect x="4" y="5" width="2" height="8" rx="1" fill="#0f0f0f"/>
+        <rect x="12" y="5" width="2" height="8" rx="1" fill="#0f0f0f"/>
+        <rect x="6" y="8" width="6" height="2" rx="1" fill="#0f0f0f"/>
+      </svg>
+    </div>
+    <span class="logo-text">Workout</span>
+  </div>
+  <div class="header-date" id="header-date"></div>
+</header>
+
+<div class="scroll-area">
+  <div class="day-strip" id="day-strip"></div>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-val" id="s-ex">0</div><div class="stat-lbl">Latihan</div></div>
+    <div class="stat"><div class="stat-val" id="s-sets">0/0</div><div class="stat-lbl">Set</div></div>
+    <div class="stat"><div class="stat-val" id="s-pct">0%</div><div class="stat-lbl">Progress</div></div>
+  </div>
+
+  <div class="progress-wrap">
+    <div class="progress-track"><div class="progress-fill" id="prog-fill" style="width:0%"></div></div>
+  </div>
+
+  <div class="add-section">
+    <div class="section-label">Tambah latihan</div>
+    <div class="add-form">
+      <input type="text" id="ex-name" placeholder="Nama latihan…" />
+      <div class="num-field">
+        <button onclick="adj('sets',-1)">−</button>
+        <input type="number" id="ex-sets" value="3" min="1" max="20" readonly />
+        <span class="num-label">set</span>
+        <button onclick="adj('sets',1)">+</button>
+      </div>
+      <div class="num-field">
+        <button onclick="adj('reps',-1)">−</button>
+        <input type="number" id="ex-reps" value="10" min="1" max="100" readonly />
+        <span class="num-label">rep</span>
+        <button onclick="adj('reps',1)">+</button>
+      </div>
+      <button class="btn-add" onclick="addEx()">+ Tambah</button>
+    </div>
+  </div>
+
+  <div class="list-section">
+    <div class="section-label" id="list-label">Sesi hari ini</div>
+    <div class="ex-list" id="ex-list"></div>
+  </div>
+
+  <div class="bottom-spacer"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ── State ──────────────────────────────────────────────
+  const STORAGE_KEY = 'wt_data_v1';
+  let state = loadState();
+  let activeDay = todayIndex();
+
+  function todayIndex() {
+    const d = new Date().getDay();
+    return d === 0 ? 6 : d - 1;
+  }
+
+  function loadState() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch { return {}; }
+  }
+
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function getWeekKey() {
+    const d = new Date();
+    const jan1 = new Date(d.getFullYear(), 0, 1);
+    const week = Math.ceil(((d - jan1) / 86400000 + jan1.getDay() + 1) / 7);
+    return `w${d.getFullYear()}_${week}`;
+  }
+
+  function getDayData(dayIdx) {
+    const wk = getWeekKey();
+    if (!state[wk]) state[wk] = {};
+    if (!state[wk][dayIdx]) state[wk][dayIdx] = [];
+    return state[wk][dayIdx];
+  }
+
+  // ── Helpers ────────────────────────────────────────────
+  const days = ['Sen','Sel','Rab','Kam','Jum','Sab','Min'];
+  const months = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+
+  function adj(field, delta) {
+    const el = document.getElementById(`ex-${field}`);
+    const min = field === 'sets' ? 1 : 1;
+    const max = field === 'sets' ? 20 : 100;
+    el.value = Math.min(max, Math.max(min, parseInt(el.value) + delta));
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2000);
+  }
+
+  // ── Header date ────────────────────────────────────────
+  function renderHeaderDate() {
+    const now = new Date();
+    const dayNames = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+    document.getElementById('header-date').innerHTML =
+      `${dayNames[now.getDay()]}<br>${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
+  }
+
+  // ── Day strip ──────────────────────────────────────────
+  function renderDayStrip() {
+    const strip = document.getElementById('day-strip');
+    const today = todayIndex();
+    const now = new Date();
+    const wk = getWeekKey();
+
+    // Get date of Monday this week
+    const monday = new Date(now);
+    const diff = now.getDay() === 0 ? -6 : 1 - now.getDay();
+    monday.setDate(now.getDate() + diff);
+
+    strip.innerHTML = '';
+    days.forEach((d, i) => {
+      const date = new Date(monday);
+      date.setDate(monday.getDate() + i);
+      const hasData = state[wk] && state[wk][i] && state[wk][i].length > 0;
+
+      const btn = document.createElement('button');
+      btn.className = 'day-btn' +
+        (i === activeDay ? ' active' : '') +
+        (hasData ? ' has-workout' : '');
+
+      btn.innerHTML = `
+        <span style="font-size:10px">${d}</span>
+        <span class="day-num">${date.getDate()}</span>
+        <span class="day-dot"></span>
+      `;
+      btn.onclick = () => { activeDay = i; renderAll(); };
+      strip.appendChild(btn);
+    });
+  }
+
+  // ── Exercise list ──────────────────────────────────────
+  function renderList() {
+    const list = document.getElementById('ex-list');
+    const exs = getDayData(activeDay);
+    const todayIdx = todayIndex();
+
+    document.getElementById('list-label').textContent =
+      activeDay === todayIdx ? 'Sesi hari ini' : `Sesi ${days[activeDay]}`;
+
+    if (!exs.length) {
+      list.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">○</div>
+          Belum ada latihan.<br>Tambah di atas untuk mulai!
+        </div>`;
+      return;
+    }
+
+    list.innerHTML = '';
+    exs.forEach((ex, i) => {
+      const card = document.createElement('div');
+      card.className = 'ex-card' + (ex.done >= ex.sets ? ' complete' : '');
+
+      let setHTML = '';
+      for (let s = 1; s <= ex.sets; s++) {
+        const done = s <= ex.done;
+        setHTML += `<button class="set-pill${done ? ' done' : ''}" onclick="toggleSet(${i},${s})">${done ? '✓' : ''} Set ${s}</button>`;
+      }
+      if (ex.done >= ex.sets) {
+        setHTML += `<span class="done-badge">Selesai!</span>`;
+      }
+
+      card.innerHTML = `
+        <div class="ex-header">
+          <div>
+            <div class="ex-name">${ex.name}</div>
+            <div class="ex-meta">${ex.sets} set × ${ex.reps} rep</div>
+          </div>
+          <button class="btn-del" onclick="delEx(${i})">×</button>
+        </div>
+        <div class="set-row">${setHTML}</div>
+      `;
+      list.appendChild(card);
+    });
+  }
+
+  // ── Stats ──────────────────────────────────────────────
+  function renderStats() {
+    const exs = getDayData(activeDay);
+    const totalSets = exs.reduce((a, e) => a + e.sets, 0);
+    const doneSets = exs.reduce((a, e) => a + e.done, 0);
+    const pct = totalSets ? Math.round(doneSets / totalSets * 100) : 0;
+
+    document.getElementById('s-ex').textContent = exs.length;
+    document.getElementById('s-sets').textContent = `${doneSets}/${totalSets}`;
+    document.getElementById('s-pct').textContent = `${pct}%`;
+    document.getElementById('prog-fill').style.width = pct + '%';
+  }
+
+  function renderAll() {
+    renderDayStrip();
+    renderList();
+    renderStats();
+  }
+
+  // ── Actions ────────────────────────────────────────────
+  function addEx() {
+    const nameEl = document.getElementById('ex-name');
+    const name = nameEl.value.trim();
+    const sets = parseInt(document.getElementById('ex-sets').value) || 3;
+    const reps = parseInt(document.getElementById('ex-reps').value) || 10;
+    if (!name) { nameEl.focus(); return; }
+
+    getDayData(activeDay).push({ name, sets, reps, done: 0 });
+    saveState();
+    nameEl.value = '';
+    renderAll();
+    showToast(`${name} ditambahkan`);
+  }
+
+  function toggleSet(exIdx, setNum) {
+    const ex = getDayData(activeDay)[exIdx];
+    if (setNum <= ex.done) {
+      ex.done = setNum - 1;
+    } else {
+      ex.done = setNum;
+      if (ex.done >= ex.sets) showToast(`${ex.name} selesai!`);
+    }
+    saveState();
+    renderAll();
+  }
+
+  function delEx(idx) {
+    const exs = getDayData(activeDay);
+    const name = exs[idx].name;
+    exs.splice(idx, 1);
+    saveState();
+    renderAll();
+    showToast(`${name} dihapus`);
+  }
+
+  // ── Enter key ──────────────────────────────────────────
+  document.getElementById('ex-name').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addEx();
+  });
+
+  // ── Service Worker ────────────────────────────────────
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+
+  // ── Init ──────────────────────────────────────────────
+  renderHeaderDate();
+  renderAll();
+</script>
+</body>
+</html>
